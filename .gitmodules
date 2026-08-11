@@ -1,0 +1,3 @@
+[submodule "audio_quality_checker"]
+	path = audio_quality_checker
+	url = https://github.com/tharindiumega447-prog/Audio_Quality_Checker.git
