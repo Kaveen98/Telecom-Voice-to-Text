@@ -1667,8 +1667,8 @@ def get_dashboard_data(
                     FROM transcriptions
                     WHERE {where_all}
                         AND transcribed_at IS NOT NULL
-                    GROUP BY YEAR(transcribed_at), MONTH(transcribed_at)
-                    ORDER BY YEAR(transcribed_at) DESC, MONTH(transcribed_at) DESC
+                    GROUP BY month
+                    ORDER BY month DESC
                     LIMIT 12
                     """,  # nosec B608
                     tuple(params_all),

@@ -1,0 +1,12 @@
+{
+  "typeCheckingMode": "standard",
+  "exclude": [
+    "docs",
+    "ffmpeg_bin",
+    "static",
+    "transcriptions",
+    "input_audio",
+    "logs",
+    "credentials"
+  ]
+}
