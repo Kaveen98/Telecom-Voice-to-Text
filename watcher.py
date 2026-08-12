@@ -181,6 +181,62 @@ def _runtime_paths(incoming_override: str | None = None) -> RuntimePaths:
     )
 
 
+def _watcher_lock_path(incoming_dir: Path) -> Path:
+    incoming_key = str(incoming_dir.resolve()).lower().encode("utf-8", errors="ignore")
+    digest = hashlib.sha1(incoming_key).hexdigest()[:12]
+    return BASE_DIR / f".watcher-{digest}.lock"
+
+
+def _acquire_watcher_lock(incoming_dir: Path) -> Any:
+    """Prevent duplicate watcher instances from racing on the same incoming folder.
+
+    Uses an OS byte-range lock (msvcrt on Windows) so the lock is released
+    automatically if the owning process exits or crashes; there is no stale
+    lock file to clean up.
+    """
+    try:
+        import msvcrt
+    except ImportError:
+        log.warning(
+            "Single-instance lock unavailable on this platform; continuing without it."
+        )
+        return None
+
+    lock_path = _watcher_lock_path(incoming_dir)
+    lock_file = lock_path.open("a+", encoding="utf-8")
+    try:
+        msvcrt.locking(lock_file.fileno(), msvcrt.LK_NBLCK, 1)
+    except OSError:
+        lock_file.seek(0)
+        holder_pid = lock_file.read(200).strip() or "an earlier process"
+        lock_file.close()
+        log.error(
+            "Another watcher instance is already running for this incoming folder "
+            "(PID %s, lock %s). Refusing to start a duplicate watcher so files are "
+            "not processed twice. Stop the existing watcher, or delete the lock "
+            "file if it is stale.",
+            holder_pid,
+            lock_path.name,
+        )
+        raise SystemExit(1)
+
+    lock_file.seek(0)
+    lock_file.truncate()
+    lock_file.write(str(os.getpid()))
+    lock_file.flush()
+    log.info("Single-instance lock acquired: %s", lock_path.name)
+    return lock_file
+
+
+def _release_watcher_lock(lock_file: Any) -> None:
+    if lock_file is None:
+        return
+    try:
+        lock_file.close()
+    except Exception:
+        pass
+
+
 def _ensure_runtime_folders(paths: RuntimePaths) -> None:
     # These folders are runtime state, not source-controlled data.
     for folder in (
@@ -265,6 +321,12 @@ def _processing_path(processing_dir: Path, original_file_name: str, when: Any) -
 
 def _safe_move(source: Path, destination: Path) -> Path:
     destination.parent.mkdir(parents=True, exist_ok=True)
+    if not source.exists():
+        raise FileNotFoundError(
+            f"Cannot move {source} to {destination}: source file is no longer "
+            "present; it may have been moved, renamed, or deleted by another "
+            "process before the move completed."
+        )
     shutil.move(str(source), str(destination))
     return destination
 

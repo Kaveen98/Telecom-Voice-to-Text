@@ -1,12 +1,12 @@
 [
   {
     "username": "admin",
-    "password": "change-this-password",
+    "password": "admin123",
     "role": "admin"
   },
   {
     "username": "viewer",
-    "password": "change-this-password",
+    "password": "viewer123",
     "role": "viewer"
   }
 ]
