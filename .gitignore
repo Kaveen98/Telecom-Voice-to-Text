@@ -90,3 +90,4 @@ experiments/
 !docs/archive/batch/
 !docs/archive/linux/
 !docs/archive/**/.gitkeep
+ffmpeg_bin/
